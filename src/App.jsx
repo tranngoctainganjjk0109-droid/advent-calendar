@@ -313,7 +313,7 @@ function App() {
     <main className="app-shell">
       <span className="sparkle sparkle-a" aria-hidden="true">✦</span><span className="sparkle sparkle-b" aria-hidden="true">✳</span>
       {screen === 'welcome' ? <section className="welcome-screen">
-        <h1 className="calendar-brand">ADVANCE CALENDAR</h1>
+        <h1 className="calendar-brand">ADVENT CALENDAR</h1>
         <div className="welcome-card">
           <div className="welcome-divider" aria-hidden="true" />
           <div className="mascot" aria-hidden="true"><span>૮ ˶ᵔ ᵕ ᵔ˶ ა</span><b>♥</b></div>
