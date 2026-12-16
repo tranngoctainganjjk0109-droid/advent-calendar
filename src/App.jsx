@@ -2,7 +2,6 @@ import StampArt from './StampArt';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Papa from 'papaparse';
 import {
-  OPENED_DATES_KEY,
   SOUND_KEY,
   getTodayVN,
   getTileStatus,
@@ -193,16 +192,12 @@ function App() {
     };
     tick();
     const timer = window.setInterval(tick, 1000);
-    return () => window.clearInterval(timer);
+    window.addEventListener('focus', tick);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', tick);
+    };
   }, []);
-
-  useEffect(() => {
-    saveOpenedDays(openedDays, DAYS_TOTAL);
-  }, [openedDays]);
-
-  useEffect(() => {
-    saveOpenedDates(openedDates);
-  }, [openedDates]);
 
   useEffect(() => {
     localStorage.setItem(SOUND_KEY, String(soundOn));
@@ -254,8 +249,11 @@ function App() {
     if (!opened.has(day.day) && BADGES.some((badge) => badge.day === day.day)) {
       setPendingBadge(day.day);
     }
-    setOpenedDays((previous) => saveOpenedDays([...previous, day.day], DAYS_TOTAL));
-    setOpenedDates((previous) => saveOpenedDates([...previous, today]));
+    // Persist before showing the gift, even if the page is immediately reloaded.
+    const nextDays = [...openedDays, ...loadOpenedDays(DAYS_TOTAL), day.day];
+    const nextDates = [...openedDates, ...loadOpenedDates(), getTodayVN()];
+    setOpenedDays(saveOpenedDays(nextDays, DAYS_TOTAL));
+    setOpenedDates(saveOpenedDates(nextDates));
     playTone(soundOn, 740, 0.13);
   };
 
@@ -265,7 +263,9 @@ function App() {
   };
 
   const clickDay = (day) => {
-    const status = getTileStatus(day, opened, today);
+    const currentDate = getTodayVN();
+    setToday(currentDate);
+    const status = getTileStatus(day, opened, currentDate);
     const entry = contentByDate.get(day.date);
 
     if (status === 'locked') {
@@ -523,7 +523,7 @@ function App() {
                   className={`gift-tile ${ready ? 'ready' : 'locked'} ${isOpened ? 'opened' : ''} ${
                     day.day === DAYS_TOTAL ? 'last-day' : ''
                   }`}
-                  aria-label={`Ngày${day.day}, ${
+                  aria-label={`Ngày ${day.day}, ${
                     ready ? (isOpened ? 'đã mở' : 'có thể mở') : 'đang khóa'
                   }`}
                 >

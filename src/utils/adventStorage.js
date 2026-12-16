@@ -2,13 +2,16 @@ export const STORAGE_KEY = "tet_quest_opened_days_v1";
 export const OPENED_DATES_KEY = "tet_quest_opened_dates_v1";
 export const SOUND_KEY = "tet_quest_sound_v1";
 
-export function getTodayVN() {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Ho_Chi_Minh",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+const vnDate = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+export function getTodayVN(now = new Date()) {
+  const parts = Object.fromEntries(vnDate.formatToParts(now).map(({ type, value }) => [type, value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
 export function normalizeDate(input) {
@@ -26,7 +29,7 @@ export function normalizeDate(input) {
 
 export function loadOpenedDays(maxDay = Infinity) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem("tet-quest-57-opened");
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
