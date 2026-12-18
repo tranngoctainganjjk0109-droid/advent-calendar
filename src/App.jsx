@@ -131,7 +131,7 @@ function App() {
   const [openedDays, setOpenedDays] = useState(() => loadOpenedDays(DAYS_TOTAL));
   const [openedDates, setOpenedDates] = useState(() => loadOpenedDates());
   const [soundOn, setSoundOn] = useState(() => localStorage.getItem(SOUND_KEY) !== 'false');
-  const [today, setToday] = useState(() => getTodayVN());
+  const today = getTodayVN();
   const [countdown, setCountdown] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
   const [modal, setModal] = useState(null);
   const [pendingBadge, setPendingBadge] = useState(null);
@@ -148,36 +148,53 @@ function App() {
   const contentByDate = useMemo(() => new Map(content.map((entry) => [entry.date, entry])), [content]);
 
   useEffect(() => {
-    fetch('/content.csv', { cache: 'no-store' })
-      .then((response) => {
-        if (!response.ok) throw new Error(`content.csv HTTP ${response.status}`);
-        return response.text();
-      })
-      .then((csv) => {
-        const parsed = Papa.parse(csv, {
-          header: true,
-          skipEmptyLines: 'greedy',
-          transformHeader: (header) => header.trim(),
+    let request;
+    const refresh = () => {
+      request?.abort();
+      request = new AbortController();
+      const { signal } = request;
+      fetch('/content.csv', { cache: 'no-store', signal })
+        .then((response) => {
+          if (!response.ok) throw new Error(`content.csv HTTP ${response.status}`);
+          return response.text();
+        })
+        .then((csv) => {
+          const parsed = Papa.parse(csv, {
+            header: true,
+            skipEmptyLines: 'greedy',
+            transformHeader: (header) => header.trim(),
+          });
+          const rows = parsed.data
+            .map((row) => ({
+              day: Number.parseInt(row.day, 10),
+              date: normalizeDate(row.date),
+              title: String(row.title || '').trim(),
+              message: String(row.message || '').trim(),
+              image: String(row.image || '').trim(),
+              puzzle_question: String(row.puzzle_question || '').trim(),
+              puzzle_answer: String(row.puzzle_answer || '').trim(),
+            }))
+            .filter((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.date) && row.date >= START_DATE && row.date <= END_DATE);
+          if (signal.aborted) return;
+          setContent(rows);
+          setCsvState('ready');
+        })
+        .catch((error) => {
+          if (signal.aborted) return;
+          console.error('Không tải được content.csv:', error);
+          setCsvState('error');
         });
-        const rows = parsed.data
-          .map((row) => ({
-            day: Number.parseInt(row.day, 10),
-            date: normalizeDate(row.date),
-            title: String(row.title || '').trim(),
-            message: String(row.message || '').trim(),
-            image: String(row.image || '').trim(),
-            puzzle_question: String(row.puzzle_question || '').trim(),
-            puzzle_answer: String(row.puzzle_answer || '').trim(),
-          }))
-          .filter((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.date) && row.date >= START_DATE && row.date <= END_DATE);
-        setContent(rows);
-        setCsvState('ready');
-      })
-      .catch((error) => {
-        console.error('Không tải được content.csv:', error);
-        setCsvState('error');
-      });
-  }, []);
+    };
+    const resume = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    refresh();
+    document.addEventListener('visibilitychange', resume);
+    return () => {
+      request?.abort();
+      document.removeEventListener('visibilitychange', resume);
+    };
+  }, [today]);
 
   useEffect(() => {
     const tick = () => {
@@ -188,14 +205,15 @@ function App() {
         minutes: Math.floor((remain % 3_600_000) / 60_000),
         seconds: Math.floor((remain % 60_000) / 1_000),
       });
-      setToday(getTodayVN());
     };
     tick();
     const timer = window.setInterval(tick, 1000);
     window.addEventListener('focus', tick);
+    window.addEventListener('pageshow', tick);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener('focus', tick);
+      window.removeEventListener('pageshow', tick);
     };
   }, []);
 
@@ -264,7 +282,6 @@ function App() {
 
   const clickDay = (day) => {
     const currentDate = getTodayVN();
-    setToday(currentDate);
     const status = getTileStatus(day, opened, currentDate);
     const entry = contentByDate.get(day.date);
 

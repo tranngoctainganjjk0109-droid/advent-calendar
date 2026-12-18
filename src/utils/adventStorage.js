@@ -17,14 +17,16 @@ export function getTodayVN(now = new Date()) {
 export function normalizeDate(input) {
   if (!input) return "";
   const str = String(input).trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+  let iso = str;
 
   const slashMatch = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   if (slashMatch) {
     const [, dd, mm, yyyy] = slashMatch;
-    return `${yyyy}-${mm.padStart(2, "0")}-${dd.padStart(2, "0")}`;
+    iso = `${yyyy}-${mm.padStart(2, "0")}-${dd.padStart(2, "0")}`;
   }
-  return str;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
+  const date = new Date(iso);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : "";
 }
 
 export function loadOpenedDays(maxDay = Infinity) {
@@ -80,7 +82,8 @@ export function getTileStatus(tile, openedSet, todayVN = getTodayVN()) {
   if (openedSet.has(dayNum)) return "opened";
 
   const tileDate = normalizeDate(tile.date);
-  if (tileDate !== "" && tileDate <= todayVN) return "available";
+  const today = normalizeDate(todayVN);
+  if (tileDate && today && tileDate <= today) return "available";
 
   return "locked";
 }
