@@ -124,6 +124,10 @@ function Progress({ opened, streak, pending, onFinish }) {
   );
 }
 
+function puzzleKey(date) {
+  return `tet_quest_puzzle_v1_${date}`;
+}
+
 function App() {
   const [screen, setScreen] = useState('welcome');
   const [content, setContent] = useState([]);
@@ -263,7 +267,14 @@ function App() {
     }, 1450);
   };
 
+  // Older versions recorded opened gifts even when the CSV lacked a puzzle.
+  const needsPuzzle = (entry) => Boolean(entry?.puzzle_question &&
+    (!opened.has(entry.day) || localStorage.getItem(puzzleKey(entry.date)) !== entry.puzzle_question));
+
   const recordGiftOpen = (day) => {
+    if (day.puzzle_question) {
+      localStorage.setItem(puzzleKey(day.date), day.puzzle_question);
+    }
     if (!opened.has(day.day) && BADGES.some((badge) => badge.day === day.day)) {
       setPendingBadge(day.day);
     }
@@ -300,12 +311,7 @@ function App() {
       return;
     }
 
-    if (status === 'opened') {
-      showGift(day, entry || {});
-      return;
-    }
-
-    if (entry?.puzzle_question) {
+    if (needsPuzzle(entry)) {
       setAnswer('');
       setModal({ mode: 'puzzle', ...day, ...entry });
       return;
@@ -532,7 +538,7 @@ function App() {
             {days.map((day) => {
               const status = getTileStatus(day, opened, today);
               const ready = status !== 'locked' && dayHasContent(day);
-              const isOpened = status === 'opened';
+              const isOpened = status === 'opened' && !needsPuzzle(contentByDate.get(day.date));
               return (
                 <button
                   key={day.day}
