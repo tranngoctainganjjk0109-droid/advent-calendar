@@ -40,4 +40,4 @@ Trên Vercel chọn **Add New → Project**, import repository. Chọn Vite ho�
 
 ## Mốc lịch
 
-50 ô được tạo từ 17/12/2026 đến 04/02/2027. Countdown đích là 2027-02-04 00:00:00 UTC+7. Các dòng CSV ngoài khoảng ngày này bị bỏ qua khi nạp vào lịch. Ứng dụng lưu streak theo ngày thực tế mở quà, không có XP hoặc điểm số.
+50 ô được tạo từ 17/12/2026 đến 04/02/2027. Countdown đích là 2027-02-04 00:00:00 UTC+7. Các dòng CSV ngoài khoảng ngày này bị bỏ qua khi nạp vào lịch. Mỗi ô đã mở được tính một lần, kể cả khi mở bù. Huy hiệu 25/12 và 01/01 yêu cầu mở đúng ô tương ứng. Các mốc còn lại dựa trên tổng số ô đã mở.

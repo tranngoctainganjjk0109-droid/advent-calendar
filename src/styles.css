@@ -102,9 +102,10 @@
   letter-spacing: .045em; text-shadow: 0 2px #fffaf5, 0 5px #f1b5c6;
 }
 .badges-card { min-width: 0; container-type: inline-size; }
-.badge-list { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 7px; margin-top: 10px; }
-@container (max-width: 510px) {
-  .badge-list { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.badge-list { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 7px; margin-top: 10px; }
+@container (max-width: 410px) {
+  .badge-list { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .badge .stamp-art { width: 34px; height: 34px; }
 }
 .badge {
   --ink: #696969; --edge: #ccc; --paper: #f4f4f4;

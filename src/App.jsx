@@ -36,19 +36,6 @@ function normalizeAnswer(value) {
     .trim();
 }
 
-function streakLength(openedDates, today) {
-  const dates = new Set(openedDates);
-  const [year, month, day] = today.split('-').map(Number);
-  let cursor = Date.UTC(year, month - 1, day);
-  if (!dates.has(today)) cursor -= 86_400_000;
-  let streak = 0;
-  while (dates.has(new Date(cursor).toISOString().slice(0, 10))) {
-    streak += 1;
-    cursor -= 86_400_000;
-  }
-  return streak;
-}
-
 function playTone(enabled, frequency = 660, duration = 0.1) {
   if (!enabled || typeof window === 'undefined') return;
   try {
@@ -72,24 +59,32 @@ function playTone(enabled, frequency = 660, duration = 0.1) {
 }
 
 const BADGES = [
-  { id: 'first', title: 'Quà đầu tiên', code: '01', day: 1 },
-  { id: 'week', title: 'Một tuần bên nhau', code: '07', day: 7 },
+  { id: 'first', title: 'Quà đầu tiên', code: '01', total: 1 },
+  { id: 'week', title: 'Một tuần bên nhau', code: '07', total: 7 },
   { id: 'christmas', title: 'Noel ấm áp', code: '25/12', day: 9 },
   { id: 'newyear', title: 'Năm mới 2027', code: '01/01', day: 16 },
-  { id: 'halfway', title: 'Nửa hành trình', code: '25/50', day: 25 },
-  { id: 'final', title: 'Ô cuối cùng', code: '50/50', day: DAYS_TOTAL },
+  { id: 'halfway', title: 'Nửa hành trình', code: '25/50', total: 25 },
+  { id: 'speed', title: 'Tăng tốc', code: '30/50', total: 30 },
+  { id: 'spring', title: 'Sắp Tết rồi', code: '35/50', total: 35 },
+  { id: 'clock', title: 'Đếm ngược', code: '40/50', total: 40 },
+  { id: 'finish', title: 'Cán đích', code: '45/50', total: 45 },
+  { id: 'final', title: 'Ô cuối cùng', code: '50/50', total: DAYS_TOTAL },
 ];
 
-function Progress({ opened, streak, pending, onFinish }) {
-  const count = BADGES.filter((badge) => opened.has(badge.day)).length;
+function hasBadge(badge, opened) {
+  return badge.day ? opened.has(badge.day) : opened.size >= badge.total;
+}
+
+function Progress({ opened, pending, onFinish }) {
+  const count = BADGES.filter((badge) => hasBadge(badge, opened)).length;
 
   return (
-    <section className="play-stats" aria-label="Streak và bộ sưu tập huy hiệu">
+    <section className="play-stats" aria-label="Tiến độ và bộ sưu tập huy hiệu">
       <div className="streak-card">
         <span className="stat-icon">🔥</span>
         <div>
-          <small>STREAK HÔM NAY</small>
-          <strong aria-live="polite">{streak} ngày</strong>
+          <small>TỔNG NGÀY ĐÃ MỞ</small>
+          <strong aria-live="polite">{opened.size} ngày</strong>
         </div>
       </div>
       <div className="badges-card">
@@ -101,12 +96,12 @@ function Progress({ opened, streak, pending, onFinish }) {
         </div>
         <div className="badge-list">
           {BADGES.map((badge) => {
-            const earned = opened.has(badge.day);
+            const earned = hasBadge(badge, opened);
             return (
               <div
                 key={badge.id}
-                title={`Ô ${badge.day} · ${badge.title}`}
-                className={`badge ${earned ? 'earned' : ''} ${pending === badge.day ? 'unlocking' : ''}`}
+                title={badge.day ? `Mở ô ngày ${badge.code}` : `Mở ${badge.total} ô khác nhau`}
+                className={`badge ${earned ? 'earned' : ''} ${pending?.includes(badge.id) ? 'unlocking' : ''}`}
                 aria-label={`${badge.title}, ${earned ? 'đã nhận' : 'chưa mở khóa'}`}
                 onAnimationEnd={(event) => {
                   if (event.animationName === 'badge-glow') onFinish();
@@ -140,7 +135,7 @@ function App() {
   const today = getTodayVN();
   const [countdown, setCountdown] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
   const [modal, setModal] = useState(null);
-  const [pendingBadge, setPendingBadge] = useState(null);
+  const [pendingBadges, setPendingBadges] = useState(null);
   const [answer, setAnswer] = useState('');
   const [toast, setToast] = useState('');
   const [noPosition, setNoPosition] = useState(null);
@@ -307,8 +302,10 @@ function App() {
     if (day.puzzle_question) {
       writeValue(puzzleKey(day.date), day.puzzle_question);
     }
-    if (!opened.has(day.day) && BADGES.some((badge) => badge.day === day.day)) {
-      setPendingBadge(day.day);
+    if (!opened.has(day.day)) {
+      const next = new Set(opened).add(day.day);
+      setPendingBadges(BADGES.filter(badge => !hasBadge(badge, opened) && hasBadge(badge, next))
+        .map(badge => badge.id));
     }
     // Persist before showing the gift, even if the page is immediately reloaded.
     syncProgress(day.day);
@@ -396,7 +393,6 @@ function App() {
 
   const openedCount = opened.size;
   const percent = Math.round((100 * openedCount) / DAYS_TOTAL);
-  const todayStreak = streakLength(openedDates, today);
   const dayHasContent = (day) => {
     const row = contentByDate.get(day.date);
     return Boolean(row && (row.image || row.title || row.message || row.puzzle_question));
@@ -528,16 +524,15 @@ function App() {
           </p>}
           <Progress
             opened={opened}
-            streak={todayStreak}
-            pending={modal ? null : pendingBadge}
-            onFinish={() => setPendingBadge(null)}
+            pending={modal ? null : pendingBadges}
+            onFinish={() => setPendingBadges(null)}
           />
 
           <section className="journey" aria-label="Tiến độ mở quà">
             <div className="journey-label">
               <span>HÀNH TRÌNH TỚI 28 TẾT (04.02.2027)</span>
               <strong aria-live="polite">
-                ĐÃ MỞ {openedCount}/{DAYS_TOTAL}Ô · {percent}%
+                ĐÃ MỞ {openedCount}/{DAYS_TOTAL} Ô · {percent}%
               </strong>
             </div>
             <div

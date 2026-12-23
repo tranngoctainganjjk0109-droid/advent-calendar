@@ -33,6 +33,31 @@ const art = {
     <path d="m13 34 8 7m18-7-8 7"/>
     <path fill="#f69e9c" d="M19 39h14l-2 8H21Z"/>
   </>,
+  speed: <>
+    <path fill="#ffcf73" d="M17 30Q6 31 5 47q16-1 17-12Z"/>
+    <path fill="#f89ab3" d="M15 21 6 23l-3 8 13-1 6 6-1 13 8-3 2-10Z"/>
+    <path fill="#ffeacf" d="M13 27Q24 5 47 5q0 22-22 34Z"/>
+    <circle cx="33" cy="19" r="5" fill="#88dbd1"/>
+  </>,
+  spring: <>
+    <path fill="#8fd9b4" d="M25 35Q12 31 5 45q16 4 20-10Zm3 1q13-6 19 5-11 7-19-5Z"/>
+    <g fill="#ffadbf">{[0,72,144,216,288].map(angle =>
+      <ellipse key={angle} cx="26" cy="13" rx="8" ry="10" transform={`rotate(${angle} 26 24)`} />
+    )}</g>
+    <circle cx="26" cy="24" r="7" fill="#ffda73"/>
+  </>,
+  clock: <>
+    <path fill="#ffacbb" d="M5 19Q1 3 18 6ZM47 19Q51 3 34 6Z"/>
+    <path d="m14 40-4 6m28-6 4 6"/>
+    <circle cx="26" cy="27" r="18" fill="#9edfd2"/>
+    <circle cx="26" cy="27" r="14" fill="#fff5dc"/>
+    <path d="M26 17v10l7 4" strokeWidth="3"/>
+  </>,
+  finish: <>
+    <path fill="#ffa7b5" d="M8 6h13l13 24-10 5Zm36 0H31L18 30l10 5Z"/>
+    <circle cx="26" cy="33" r="15" fill="#ffda78"/>
+    <path fill="#fff4d6" d="m26 22 3 7 8 1-6 5 2 7-7-4-7 4 2-7-6-5 8-1Z"/>
+  </>,
   final: <>
     <path fill="#9ddcca" d="M4 44q9-14 21-7 12-7 23 7Z"/>
     <path d="M15 40V7" strokeWidth="3"/>
