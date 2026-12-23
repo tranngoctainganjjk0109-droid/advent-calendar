@@ -8,8 +8,9 @@ import {
   loadOpenedDates,
   loadOpenedDays,
   normalizeDate,
-  saveOpenedDates,
-  saveOpenedDays,
+  persistProgress,
+  readValue,
+  writeValue,
 } from './utils/adventStorage';
 
 const START_DATE = '2026-12-17';
@@ -134,7 +135,8 @@ function App() {
   const [csvState, setCsvState] = useState('loading');
   const [openedDays, setOpenedDays] = useState(() => loadOpenedDays(DAYS_TOTAL));
   const [openedDates, setOpenedDates] = useState(() => loadOpenedDates());
-  const [soundOn, setSoundOn] = useState(() => localStorage.getItem(SOUND_KEY) !== 'false');
+  const [storageWarning, setStorageWarning] = useState(false);
+  const [soundOn, setSoundOn] = useState(() => readValue(SOUND_KEY) !== 'false');
   const today = getTodayVN();
   const [countdown, setCountdown] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
   const [modal, setModal] = useState(null);
@@ -222,7 +224,37 @@ function App() {
   }, []);
 
   useEffect(() => {
-    localStorage.setItem(SOUND_KEY, String(soundOn));
+    // Migrate on first render even if pageshow fired before React mounted.
+    setStorageWarning(!persistProgress(loadOpenedDays(DAYS_TOTAL), loadOpenedDates()));
+  }, []);
+
+  // Safari can restore an older page snapshot. Keep any progress still in memory.
+  const syncProgress = useCallback((day) => {
+    const days = loadOpenedDays(DAYS_TOTAL, day ? [...openedDays, day] : openedDays);
+    const dates = loadOpenedDates(day ? [...openedDates, getTodayVN()] : openedDates);
+    setStorageWarning(!persistProgress(days, dates));
+    setOpenedDays(days);
+    setOpenedDates(dates);
+  }, [openedDays, openedDates]);
+
+  useEffect(() => {
+    const resume = () => {
+      if (document.visibilityState === 'visible') syncProgress();
+    };
+    window.addEventListener('storage', resume);
+    window.addEventListener('pageshow', resume);
+    window.addEventListener('focus', resume);
+    document.addEventListener('visibilitychange', resume);
+    return () => {
+      window.removeEventListener('storage', resume);
+      window.removeEventListener('pageshow', resume);
+      window.removeEventListener('focus', resume);
+      document.removeEventListener('visibilitychange', resume);
+    };
+  }, [syncProgress]);
+
+  useEffect(() => {
+    writeValue(SOUND_KEY, String(soundOn));
   }, [soundOn]);
 
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
@@ -269,20 +301,17 @@ function App() {
 
   // Older versions recorded opened gifts even when the CSV lacked a puzzle.
   const needsPuzzle = (entry) => Boolean(entry?.puzzle_question &&
-    (!opened.has(entry.day) || localStorage.getItem(puzzleKey(entry.date)) !== entry.puzzle_question));
+    (!opened.has(entry.day) || readValue(puzzleKey(entry.date)) !== entry.puzzle_question));
 
   const recordGiftOpen = (day) => {
     if (day.puzzle_question) {
-      localStorage.setItem(puzzleKey(day.date), day.puzzle_question);
+      writeValue(puzzleKey(day.date), day.puzzle_question);
     }
     if (!opened.has(day.day) && BADGES.some((badge) => badge.day === day.day)) {
       setPendingBadge(day.day);
     }
     // Persist before showing the gift, even if the page is immediately reloaded.
-    const nextDays = [...openedDays, ...loadOpenedDays(DAYS_TOTAL), day.day];
-    const nextDates = [...openedDates, ...loadOpenedDates(), getTodayVN()];
-    setOpenedDays(saveOpenedDays(nextDays, DAYS_TOTAL));
-    setOpenedDates(saveOpenedDates(nextDates));
+    syncProgress(day.day);
     playTone(soundOn, 740, 0.13);
   };
 
@@ -494,6 +523,9 @@ function App() {
             )}
           </header>
 
+          {storageWarning && <p className="data-warning" role="alert">
+            Trình duyệt chưa lưu được tiến độ lâu dài. Hãy giữ tab này mở và kiểm tra quyền lưu dữ liệu trang web.
+          </p>}
           <Progress
             opened={opened}
             streak={todayStreak}

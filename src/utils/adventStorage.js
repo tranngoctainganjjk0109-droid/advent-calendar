@@ -29,52 +29,71 @@ export function normalizeDate(input) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : "";
 }
 
-export function loadOpenedDays(maxDay = Infinity) {
+// Read each copy independently. A malformed or empty value must not mask older history.
+export function readValue(key, storage = "localStorage") {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem("tet-quest-57-opened");
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return [
-      ...new Set(
-        parsed
-          .map(Number)
-          .filter((n) => Number.isInteger(n) && n >= 1 && n <= maxDay)
-      ),
-    ].sort((a, b) => a - b);
+    return globalThis[storage].getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function writeValue(key, value, storage = "localStorage") {
+  try {
+    const target = globalThis[storage];
+    if (target.getItem(key) !== value) target.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function readList(key, storage) {
+  try {
+    const parsed = JSON.parse(readValue(key, storage));
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
+}
+
+function historyFor(key, legacyKey) {
+  return [...readList(key), ...readList(legacyKey), ...readList(key, "sessionStorage")];
+}
+
+export function loadOpenedDays(maxDay = Infinity, current = []) {
+  const values = [...current, ...historyFor(STORAGE_KEY, "tet-quest-57-opened")];
+  return [...new Set(values.map(Number).filter(n =>
+    Number.isInteger(n) && n >= 1 && n <= maxDay
+  ))].sort((a, b) => a - b);
+}
+
+export function loadOpenedDates(current = []) {
+  const values = [...current, ...historyFor(OPENED_DATES_KEY, "tet-quest-open-dates")];
+  return [...new Set(values.map(normalizeDate).filter(Boolean))].sort();
+}
+
+export function persistProgress(days, dates) {
+  let saved = true;
+  for (const [key, values] of [[STORAGE_KEY, days], [OPENED_DATES_KEY, dates]]) {
+    if (!values.length) continue;
+    const json = JSON.stringify(values);
+    writeValue(key, json, "sessionStorage");
+    if (!writeValue(key, json)) saved = false;
+  }
+  return saved;
 }
 
 export function saveOpenedDays(days, maxDay = Infinity) {
-  const uniqueSorted = [
-    ...new Set(
-      days
-        .map(Number)
-        .filter((n) => Number.isInteger(n) && n >= 1 && n <= maxDay)
-    ),
-  ].sort((a, b) => a - b);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(uniqueSorted));
-  return uniqueSorted;
-}
-
-export function loadOpenedDates() {
-  try {
-    const raw = localStorage.getItem(OPENED_DATES_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return [...new Set(parsed.map((d) => normalizeDate(d)).filter(Boolean))];
-  } catch {
-    return [];
-  }
+  const merged = loadOpenedDays(maxDay, days);
+  persistProgress(merged, []);
+  return merged;
 }
 
 export function saveOpenedDates(dates) {
-  const unique = [...new Set(dates.map((d) => normalizeDate(d)).filter(Boolean))];
-  localStorage.setItem(OPENED_DATES_KEY, JSON.stringify(unique));
-  return unique;
+  const merged = loadOpenedDates(dates);
+  persistProgress([], merged);
+  return merged;
 }
 
 export function getTileStatus(tile, openedSet, todayVN = getTodayVN()) {
